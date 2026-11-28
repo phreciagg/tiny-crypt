@@ -1,3 +1,4 @@
+#include "SFML/Graphics/Color.hpp"
 #include <SFML/Graphics/RectangleShape.hpp>
 #include <SFML/Graphics/RenderWindow.hpp>
 #include <SFML/System/Clock.hpp>
@@ -18,7 +19,16 @@ int main() {
     sf::RectangleShape bottomWall({344, 24});
     bottomWall.setPosition({240, 436});
     std::array walls{rightWall, leftWall, topWall, bottomWall};
+    auto secondRoomWalls = walls;
+    for (auto& wall : secondRoomWalls) {
+        wall.setFillColor(sf::Color::Cyan);
+    }
+    bool inSecondRoom{false};
+    bool wasOnDoor{false};
     sf::Clock frameClock({});
+    sf::RectangleShape door({24, 80});
+    door.setPosition({536, 260});
+    door.setFillColor(sf::Color::Green);
     while (window.isOpen()) {
         auto elapsed{frameClock.restart()};
         float deltaSeconds{elapsed.asSeconds()};
@@ -28,6 +38,7 @@ int main() {
             }
         }
         if (window.isOpen()) {
+            const auto& activeWalls = inSecondRoom ? secondRoomWalls : walls;
             sf::Vector2f direction({0.f, 0.f});
             if (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Right)) {
                 direction.x += 1.f;
@@ -49,7 +60,7 @@ int main() {
             auto stepY{direction.y * (200.f * deltaSeconds)};
             player.move({stepX, 0.f});
             auto playerBounds{player.getGlobalBounds()};
-            for (const auto& wall : walls) {
+            for (const auto& wall : activeWalls) {
                 if (playerBounds.findIntersection(wall.getGlobalBounds())) {
                     player.setPosition(previousPosition);
                     break;
@@ -58,16 +69,25 @@ int main() {
             previousPosition = player.getPosition();
             player.move({0.f, stepY});
             playerBounds = player.getGlobalBounds();
-            for (const auto& wall : walls) {
+            for (const auto& wall : activeWalls) {
                 if (playerBounds.findIntersection(wall.getGlobalBounds())) {
                     player.setPosition(previousPosition);
                     break;
                 }
             }
+            playerBounds = player.getGlobalBounds();
+            auto doorIntersection =
+                playerBounds.findIntersection(door.getGlobalBounds());
+            bool onDoor = doorIntersection.has_value();
+            if (onDoor && !wasOnDoor) {
+                inSecondRoom = !inSecondRoom;
+            }
+            wasOnDoor = onDoor;
             window.clear();
-            for (const auto& wall : walls) {
+            for (const auto& wall : activeWalls) {
                 window.draw(wall);
             }
+            window.draw(door);
             window.draw(player);
             window.display();
         }
