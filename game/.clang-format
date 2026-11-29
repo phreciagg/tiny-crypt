@@ -8,3 +8,4 @@ AllowShortLambdasOnASingleLine: None
 AllowShortBlocksOnASingleLine: Never
 AllowShortCaseLabelsOnASingleLine: false
 AllowShortEnumsOnASingleLine: false
+ColumnLimit: 100
