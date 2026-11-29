@@ -7,6 +7,11 @@
 #include <array>
 #include <vector>
 
+struct Shot {
+    sf::CircleShape shape{};
+    sf::Vector2f direction{};
+};
+
 int main() {
     // создание объектов сцены
     sf::VideoMode mode({800, 600});
@@ -14,7 +19,7 @@ int main() {
     sf::RectangleShape player({40.f, 40.f});
     player.setPosition({380, 280});
     sf::CircleShape shot(6.f);
-    std::vector<sf::CircleShape> shots;
+    std::vector<Shot> shots;
     sf::RectangleShape rightWall({24, 320});
     rightWall.setPosition({560, 140});
     sf::RectangleShape leftWall({24, 320});
@@ -55,12 +60,27 @@ int main() {
                 window.close();
             }
 
-            // при нажатии на D - герой атакует
+            // выстрелы слез в определенном направлении
             if (auto keyPressed = event->getIf<sf::Event::KeyPressed>()) {
+                sf::Vector2f shotDirection({0, 0});
                 if (keyPressed->code == sf::Keyboard::Key::D) {
+                    shotDirection = {1, 0};
+                }
+                if (keyPressed->code == sf::Keyboard::Key::A) {
+                    shotDirection = {-1, 0};
+                }
+                if (keyPressed->code == sf::Keyboard::Key::W) {
+                    shotDirection = {0, -1};
+                }
+                if (keyPressed->code == sf::Keyboard::Key::S) {
+                    shotDirection = {0, 1};
+                }
+                if (shotDirection.x != 0 || shotDirection.y != 0) {
                     auto playerPosition = player.getPosition();
-                    shot.setPosition({playerPosition.x + 40, playerPosition.y + 14});
-                    shots.push_back(shot);
+                    auto spawnOffset = shotDirection * 26.f;
+                    shot.setPosition({playerPosition.x + spawnOffset.x + 14,
+                                      playerPosition.y + spawnOffset.y + 14});
+                    shots.push_back(Shot{shot, shotDirection});
                 }
             }
         }
@@ -120,14 +140,14 @@ int main() {
 
             // реализация самих выстрелов
             for (auto& shoot : shots) {
-                shoot.move({350.f * deltaSeconds, 0.f});
+                shoot.shape.move(shoot.direction * (350.f * deltaSeconds));
             }
 
             // проверка отвечающая true для одной слезы
             // та ещё дичь
             auto hitsWall = [&activeWalls](const auto& shot) {
                 for (const auto& wall : activeWalls) {
-                    if ((shot.getGlobalBounds()).findIntersection(wall.getGlobalBounds())) {
+                    if ((shot.shape.getGlobalBounds()).findIntersection(wall.getGlobalBounds())) {
                         return true;
                     }
                 }
@@ -143,7 +163,7 @@ int main() {
             window.draw(door);
             window.draw(player);
             for (const auto& shoot : shots) {
-                window.draw(shoot);
+                window.draw(shoot.shape);
             }
             window.display();
         }
