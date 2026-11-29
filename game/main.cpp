@@ -12,6 +12,7 @@
 struct Shot {
     sf::CircleShape shape{};
     sf::Vector2f direction{};
+    float distanceTraveled{};
 };
 
 int main() {
@@ -166,13 +167,18 @@ int main() {
             }
 
             // реализация самих выстрелов
+            auto frameDistance = 350.f * deltaSeconds;
             for (auto& shoot : shots) {
-                shoot.shape.move(shoot.direction * (350.f * deltaSeconds));
+                shoot.shape.move(shoot.direction * frameDistance);
+                shoot.distanceTraveled += frameDistance;
             }
 
             // проверка отвечающая true для одной слезы
             // та ещё дичь
-            auto hitsWall = [&activeWalls](const auto& shot) {
+            auto shouldRemoveShot = [&activeWalls](const auto& shot) {
+                if (shot.distanceTraveled >= 80) {
+                    return true;
+                }
                 for (const auto& wall : activeWalls) {
                     if ((shot.shape.getGlobalBounds()).findIntersection(wall.getGlobalBounds())) {
                         return true;
@@ -180,7 +186,7 @@ int main() {
                 }
                 return false;
             };
-            std::erase_if(shots, hitsWall);
+            std::erase_if(shots, shouldRemoveShot);
 
             window.clear();
             for (const auto& wall : activeWalls) {
