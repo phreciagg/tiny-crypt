@@ -1,4 +1,5 @@
 #include "SFML/Graphics/Color.hpp"
+#include "SFML/System/Vector2.hpp"
 #include <SFML/Graphics/CircleShape.hpp>
 #include <SFML/Graphics/RectangleShape.hpp>
 #include <SFML/Graphics/RenderWindow.hpp>
@@ -6,6 +7,7 @@
 #include <SFML/Window/Keyboard.hpp>
 #include <array>
 #include <vector>
+#include <winscard.h>
 
 struct Shot {
     sf::CircleShape shape{};
@@ -16,6 +18,7 @@ int main() {
     // создание объектов сцены
     sf::VideoMode mode({800, 600});
     sf::RenderWindow window(mode, "tiny-crypt");
+    window.setKeyRepeatEnabled(false);
     sf::RectangleShape player({40.f, 40.f});
     player.setPosition({380, 280});
     sf::CircleShape shot(6.f);
@@ -45,12 +48,29 @@ int main() {
 
     // переключаем комнату только в момент входа в дверь
     bool wasOnDoor{false};
+
+    float shotInterval{1.f / 2.73f};
+    float shotCooldown{0.f};
     sf::Clock frameClock({});
+
+    sf::Keyboard::Key lastAttackKey{sf::Keyboard::Key::Unknown};
+    sf::Vector2f lastAttackDirection(0, 0);
+
+    auto spawnShot = [&player, &shot, &shots](sf::Vector2f shotDirection) {
+        auto playerPosition = player.getPosition();
+        auto spawnOffset = shotDirection * 26.f;
+        shot.setPosition(
+            {playerPosition.x + spawnOffset.x + 14, playerPosition.y + spawnOffset.y + 14});
+        shots.push_back(Shot{shot, shotDirection});
+    };
 
     // сам цикл игры
     while (window.isOpen()) {
         auto elapsed{frameClock.restart()};
         float deltaSeconds{elapsed.asSeconds()};
+        if (shotCooldown > 0) {
+            shotCooldown -= deltaSeconds;
+        }
 
         // ивент для распознования действий игрока
         while (auto event = window.pollEvent()) {
@@ -76,11 +96,10 @@ int main() {
                     shotDirection = {0, 1};
                 }
                 if (shotDirection.x != 0 || shotDirection.y != 0) {
-                    auto playerPosition = player.getPosition();
-                    auto spawnOffset = shotDirection * 26.f;
-                    shot.setPosition({playerPosition.x + spawnOffset.x + 14,
-                                      playerPosition.y + spawnOffset.y + 14});
-                    shots.push_back(Shot{shot, shotDirection});
+                    lastAttackKey = keyPressed->code;
+                    lastAttackDirection = shotDirection;
+                    spawnShot(shotDirection);
+                    shotCooldown = shotInterval;
                 }
             }
         }
@@ -137,6 +156,14 @@ int main() {
                 inSecondRoom = !inSecondRoom;
             }
             wasOnDoor = onDoor;
+
+            // тоже дичь полнейшая клянусь
+            if (window.hasFocus() && shotCooldown <= 0 &&
+                lastAttackKey != sf::Keyboard::Key::Unknown &&
+                sf::Keyboard::isKeyPressed(lastAttackKey)) {
+                spawnShot(lastAttackDirection);
+                shotCooldown = shotInterval;
+            }
 
             // реализация самих выстрелов
             for (auto& shoot : shots) {
