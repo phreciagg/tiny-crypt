@@ -30,3 +30,9 @@ configure_file(
     "assets/ui/main-menu.png"
     COPYONLY
 )
+
+configure_file(
+    "../assets/ui/pause-menu.png"
+    "assets/ui/pause-menu.png"
+    COPYONLY
+)
