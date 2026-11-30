@@ -13,7 +13,20 @@ add_executable(tiny-crypt main.cpp)
 # --- SFML --- #
 
 include(FetchContent)
-FetchContent_Declare(SFML GIT_REPOSITORY https://github.com/SFML/SFML.git GIT_TAG 3.1.0)
+FetchContent_Declare(
+    SFML
+    GIT_REPOSITORY https://github.com/SFML/SFML.git
+    GIT_TAG 3.1.0
+)
+
 FetchContent_MakeAvailable(SFML)
 
 target_link_libraries(tiny-crypt PRIVATE SFML::Graphics)
+
+# --- main menu ---
+
+configure_file(
+    "../assets/ui/main-menu.png"
+    "assets/ui/main-menu.png"
+    COPYONLY
+)
