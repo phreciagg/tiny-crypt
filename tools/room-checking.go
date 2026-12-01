@@ -14,7 +14,7 @@ func roomWidth(lines []string) (int, error) {
 	}
 	width := len(lines[0])
 	for i, line := range lines {
-		if len(line) != width { //invalid string check
+		if len(line) != width { //invalid string quantity check
 			return 0, fmt.Errorf("строка %d: ожидалась ширина %d, получена %d", i+1, width, len(line))
 
 		}
@@ -59,7 +59,7 @@ func main() {
 		os.Exit(1)
 	}
 	switch roomType { //approved room types
-	case "normal", "treasure", "shop", "boss":
+	case "normal", "boss":
 
 	default: //room type check
 		fmt.Println("Неизвестный тип комнаты:", roomType)
@@ -78,8 +78,8 @@ func main() {
 	}
 	for i, str := range grid { //symbols check
 		for j, symbols := range str {
-			if symbols != 'R' && symbols != 'B' && symbols != '.' {
-				err := fmt.Errorf("ожидались символы 'R', 'B', '.', получены в ряду %d колонке %d недопустимые символы %c\n", i+1, j+1, symbols)
+			if symbols != '.' {
+				err := fmt.Errorf("ожидались символы '.', получены в ряду %d колонке %d недопустимые символы %c\n", i+1, j+1, symbols)
 				fmt.Println(err)
 				os.Exit(1)
 			}
