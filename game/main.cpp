@@ -18,6 +18,25 @@ struct Shot {
 
 enum class Screen { MainMenu, Playing, Pause };
 
+void wallCycle(auto& activeWalls, auto& playerBounds, auto& previousPosition,
+               auto& player) {
+    for (const auto& wall : activeWalls) {
+        if (playerBounds.findIntersection(wall.getGlobalBounds())) {
+            player.setPosition(previousPosition);
+            break;
+        }
+    }
+}
+
+bool rockCheck(auto& inSecondRoom, const auto& rock, const auto& playerBounds) {
+    if (!inSecondRoom) {
+        if (playerBounds.findIntersection(rock.getGlobalBounds())) {
+            return true;
+        }
+    }
+    return false;
+}
+
 int main() {
     Screen screen{Screen::MainMenu};
     // создание объектов сцены
@@ -51,6 +70,8 @@ int main() {
     sf::RectangleShape door({24, 80});
     door.setPosition({536, 260});
     door.setFillColor(sf::Color::Green);
+    sf::RectangleShape rock({40, 40});
+    rock.setPosition({450, 280});
 
     // кнопки в главном меню и меню паузы
     sf::RectangleShape newButton({240, 64});
@@ -211,7 +232,6 @@ int main() {
             const auto& activeWalls = inSecondRoom ? secondRoomWalls : walls;
             if (screen == Screen::Playing) {
                 sf::Vector2f direction({0.f, 0.f});
-
                 // движение игрока
                 if (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Right)) {
                     direction.x += 1.f;
@@ -236,6 +256,9 @@ int main() {
                 auto stepY{direction.y * (200.f * deltaSeconds)};
                 player.move({stepX, 0.f});
                 auto playerBounds{player.getGlobalBounds()};
+                if (rockCheck(inSecondRoom, rock, playerBounds)) {
+                    player.setPosition(previousPosition);
+                }
                 for (const auto& wall : activeWalls) {
                     if (playerBounds.findIntersection(wall.getGlobalBounds())) {
                         player.setPosition(previousPosition);
@@ -245,6 +268,9 @@ int main() {
                 previousPosition = player.getPosition();
                 player.move({0.f, stepY});
                 playerBounds = player.getGlobalBounds();
+                if (rockCheck(inSecondRoom, rock, playerBounds)) {
+                    player.setPosition(previousPosition);
+                }
                 for (const auto& wall : activeWalls) {
                     if (playerBounds.findIntersection(wall.getGlobalBounds())) {
                         player.setPosition(previousPosition);
@@ -279,8 +305,13 @@ int main() {
 
                 // проверка отвечающая true для одной слезы
                 // та ещё дичь
-                auto shouldRemoveShot = [&activeWalls](const auto& shot) {
+                auto shouldRemoveShot = [&activeWalls, &inSecondRoom,
+                                         &rock](const auto& shot) {
                     if (shot.distanceTraveled >= 80) {
+                        return true;
+                    }
+                    if (rockCheck(inSecondRoom, rock,
+                                  shot.shape.getGlobalBounds())) {
                         return true;
                     }
                     for (const auto& wall : activeWalls) {
@@ -297,6 +328,9 @@ int main() {
             window.clear();
             for (const auto& wall : activeWalls) {
                 window.draw(wall);
+            }
+            if (!inSecondRoom) {
+                window.draw(rock);
             }
             // отрисовка всего по порядку
             window.draw(door);
