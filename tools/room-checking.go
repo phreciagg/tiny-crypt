@@ -10,7 +10,7 @@ import (
 
 func roomWidth(lines []string) (int, error) {
 	if len(lines) == 0 {
-		return 0, errors.New("Комната пуста") //empty room error recording
+		return 0, errors.New("Комната пуста") //empty room error
 	}
 	width := len(lines[0])
 	for i, line := range lines {
@@ -33,9 +33,9 @@ func main() {
 		os.Exit(1)
 	}
 	file := os.Args[1]
-	if !strings.HasSuffix(file, "txt") { //file format check
+	if !strings.HasSuffix(file, ".txt") { //file format check
 		fmt.Println("Неправильный формат файла, нужен .txt")
-		return
+		os.Exit(1)
 	}
 	namedata := strings.TrimSuffix(file, ".txt")
 	output := namedata + ".json"
@@ -55,7 +55,7 @@ func main() {
 	lines := (strings.Split(text, "\n"))
 	roomType, ok := strings.CutPrefix(lines[0], "type=")
 	if ok == false { //ivalid room note check
-		fmt.Println(err, "Первая строка должна начинаться с =type")
+		fmt.Println("Первая строка должна начинаться с type=")
 		os.Exit(1)
 	}
 	switch roomType { //approved room types
