@@ -10,12 +10,21 @@
 #include <SFML/System/Clock.hpp>
 #include <SFML/Window/Keyboard.hpp>
 #include <array>
+#include <fstream>
+#include <nlohmann/json.hpp>
+#include <print>
+#include <string>
 #include <vector>
 
 struct Shot {
     sf::CircleShape shape{};
     sf::Vector2f direction{};
     float distanceTraveled{};
+};
+
+struct RoomTemplate {
+    std::string type{};
+    std::array<std::string, 7> grid{};
 };
 
 enum class Screen { MainMenu, Playing, Pause, Settings };
@@ -28,15 +37,6 @@ void wallCycle(auto& activeWalls, auto& playerBounds, auto& previousPosition,
             break;
         }
     }
-}
-
-bool rockCheck(auto& inSecondRoom, const auto& rock, const auto& playerBounds) {
-    if (!inSecondRoom) {
-        if (playerBounds.findIntersection(rock.getGlobalBounds())) {
-            return true;
-        }
-    }
-    return false;
 }
 
 int main() {
@@ -55,23 +55,70 @@ int main() {
     window.setView(gameView);
     window.setKeyRepeatEnabled(false);
 
-    // создание и проверка загрузки ассетов
+    // создание и проверка загрузки ассетов, комнат
     sf::Texture menuTexture{};
-    if (!(menuTexture.loadFromFile("assets/ui/main-menu.png"))) {
+    const std::string menuTexturePath{"assets/ui/main-menu.png"};
+    if (!(menuTexture.loadFromFile(menuTexturePath))) {
+        std::println("unable to open {}", menuTexturePath);
         return 1;
     }
     sf::Texture pauseTexture{};
-    if (!(pauseTexture.loadFromFile("assets/ui/pause-menu.png"))) {
+    const std::string pauseTexturePath{"assets/ui/pause-menu.png"};
+    if (!(pauseTexture.loadFromFile(pauseTexturePath))) {
+        std::println("unable to open {}", pauseTexturePath);
         return 1;
     }
     sf::Texture settingsTexture{};
-    if (!(settingsTexture.loadFromFile("assets/ui/settings-menu.png"))) {
+    const std::string settingsTexturePath{"assets/ui/settings-menu.png"};
+    if (!(settingsTexture.loadFromFile(settingsTexturePath))) {
+        std::println("unable to open {}", settingsTexturePath);
         return 1;
     }
     sf::Font settingsFont{};
-    if (!(settingsFont.openFromFile("assets/ui/LilitaOne-Regular.ttf"))) {
+    const std::string settingsFontPath{"assets/ui/LilitaOne-Regular.ttf"};
+    if (!(settingsFont.openFromFile(settingsFontPath))) {
+        std::println("unable to open {}", settingsFontPath);
         return 1;
     }
+
+    // читаем json
+    const std::string roomPath{"rooms/normal-01.json"};
+    std::ifstream roomFile{roomPath};
+    if (!(roomFile.is_open())) {
+        std::println("unable to open {}", roomPath);
+        return 1;
+    }
+    RoomTemplate room{};
+    try {
+        auto roomJson = nlohmann::json::parse(roomFile);
+        auto typeValue = roomJson.at("type");
+        room.type = typeValue.get<std::string>();
+        if (room.type != "normal" && room.type != "boss") {
+            std::println("unknown room type");
+            return 1;
+        }
+        auto gridValue = roomJson.at("grid");
+        if (!(gridValue.is_array()) || gridValue.size() != room.grid.size()) {
+            std::println("an array of 7 was expected");
+            return 1;
+        }
+        room.grid = gridValue.get<std::array<std::string, 7>>();
+        for (auto& row : room.grid) {
+            if (row.size() != 14) {
+                std::println("{}", row.size());
+                return 1;
+            }
+            auto invalidColumn = row.find_first_not_of('.');
+            if (invalidColumn != std::string::npos) {
+                std::println("dots only in the room grid");
+                return 1;
+            }
+        }
+    } catch (const nlohmann::json::exception& error) {
+        std::println("{}, {}", roomPath, error.what());
+        return 1;
+    }
+
     sf::Text displayModeText({settingsFont});
     displayModeText.setCharacterSize(24);
     displayModeText.setFillColor(sf::Color::Black);
@@ -99,8 +146,6 @@ int main() {
     sf::RectangleShape door({24, 80});
     door.setPosition({536, 260});
     door.setFillColor(sf::Color::Green);
-    sf::RectangleShape rock({40, 40});
-    rock.setPosition({450, 280});
 
     // кнопки в главном меню, меню паузы и в настройках
     sf::RectangleShape newButton({240, 64});
@@ -378,9 +423,6 @@ int main() {
                 auto stepY{direction.y * (200.f * deltaSeconds)};
                 player.move({stepX, 0.f});
                 auto playerBounds{player.getGlobalBounds()};
-                if (rockCheck(inSecondRoom, rock, playerBounds)) {
-                    player.setPosition(previousPosition);
-                }
                 for (const auto& wall : activeWalls) {
                     if (playerBounds.findIntersection(wall.getGlobalBounds())) {
                         player.setPosition(previousPosition);
@@ -390,9 +432,6 @@ int main() {
                 previousPosition = player.getPosition();
                 player.move({0.f, stepY});
                 playerBounds = player.getGlobalBounds();
-                if (rockCheck(inSecondRoom, rock, playerBounds)) {
-                    player.setPosition(previousPosition);
-                }
                 for (const auto& wall : activeWalls) {
                     if (playerBounds.findIntersection(wall.getGlobalBounds())) {
                         player.setPosition(previousPosition);
@@ -427,13 +466,8 @@ int main() {
 
                 // проверка отвечающая true для одной слезы
                 // та ещё дичь
-                auto shouldRemoveShot = [&activeWalls, &inSecondRoom,
-                                         &rock](const auto& shot) {
+                auto shouldRemoveShot = [&activeWalls](const auto& shot) {
                     if (shot.distanceTraveled >= 80) {
-                        return true;
-                    }
-                    if (rockCheck(inSecondRoom, rock,
-                                  shot.shape.getGlobalBounds())) {
                         return true;
                     }
                     for (const auto& wall : activeWalls) {
@@ -450,9 +484,6 @@ int main() {
             window.clear();
             for (const auto& wall : activeWalls) {
                 window.draw(wall);
-            }
-            if (!inSecondRoom) {
-                window.draw(rock);
             }
             // отрисовка всего по порядку
             window.draw(door);

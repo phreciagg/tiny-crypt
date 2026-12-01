@@ -3,3 +3,4 @@ build/
 .vscode/
 bin/
 *.exe
+docs/game-design.md
