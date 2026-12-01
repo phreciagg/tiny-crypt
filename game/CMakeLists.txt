@@ -36,3 +36,15 @@ configure_file(
     "assets/ui/pause-menu.png"
     COPYONLY
 )
+
+configure_file(
+    "../assets/ui/settings-menu.png"
+    "assets/ui/settings-menu.png"
+    COPYONLY
+)
+
+configure_file(
+    "../assets/ui/LilitaOne-Regular.ttf"
+    "assets/ui/LilitaOne-Regular.ttf"
+    COPYONLY
+)
