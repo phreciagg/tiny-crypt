@@ -1,9 +1,11 @@
 #include "SFML/Graphics/Color.hpp"
 #include "SFML/System/Vector2.hpp"
 #include <SFML/Graphics/CircleShape.hpp>
+#include <SFML/Graphics/Font.hpp>
 #include <SFML/Graphics/RectangleShape.hpp>
 #include <SFML/Graphics/RenderWindow.hpp>
 #include <SFML/Graphics/Sprite.hpp>
+#include <SFML/Graphics/Text.hpp>
 #include <SFML/Graphics/Texture.hpp>
 #include <SFML/System/Clock.hpp>
 #include <SFML/Window/Keyboard.hpp>
@@ -16,7 +18,7 @@ struct Shot {
     float distanceTraveled{};
 };
 
-enum class Screen { MainMenu, Playing, Pause };
+enum class Screen { MainMenu, Playing, Pause, Settings };
 
 void wallCycle(auto& activeWalls, auto& playerBounds, auto& previousPosition,
                auto& player) {
@@ -39,10 +41,21 @@ bool rockCheck(auto& inSecondRoom, const auto& rock, const auto& playerBounds) {
 
 int main() {
     Screen screen{Screen::MainMenu};
+    Screen settingsReturnScreen{};
+
+    bool pendingFullscreen{false};
+    bool appliedFullscreen{false};
+
     // создание объектов сцены
-    sf::VideoMode mode({800, 600});
+    sf::VideoMode mode({1920, 1080});
     sf::RenderWindow window(mode, "tiny-crypt");
+    sf::View gameView{};
+    gameView.setCenter({400, 300});
+    gameView.setSize({1066.67, 600});
+    window.setView(gameView);
     window.setKeyRepeatEnabled(false);
+
+    // создание и проверка загрузки ассетов
     sf::Texture menuTexture{};
     if (!(menuTexture.loadFromFile("assets/ui/main-menu.png"))) {
         return 1;
@@ -51,10 +64,26 @@ int main() {
     if (!(pauseTexture.loadFromFile("assets/ui/pause-menu.png"))) {
         return 1;
     }
+    sf::Texture settingsTexture{};
+    if (!(settingsTexture.loadFromFile("assets/ui/settings-menu.png"))) {
+        return 1;
+    }
+    sf::Font settingsFont{};
+    if (!(settingsFont.openFromFile("assets/ui/LilitaOne-Regular.ttf"))) {
+        return 1;
+    }
+    sf::Text displayModeText({settingsFont});
+    displayModeText.setCharacterSize(24);
+    displayModeText.setFillColor(sf::Color::Black);
     sf::Sprite menuSprite{menuTexture};
     menuSprite.setPosition({70, 39});
+    menuSprite.setScale({0.468f, 0.468f});
     sf::Sprite pauseSprite{pauseTexture};
     pauseSprite.setPosition({146, 94});
+    pauseSprite.setScale({0.365f, 0.365f});
+    sf::Sprite settingsSprite({settingsTexture});
+    settingsSprite.setPosition({72, 63.5});
+    settingsSprite.setScale({0.444f, 0.444f});
     sf::RectangleShape player({40.f, 40.f});
     player.setPosition({380, 280});
     sf::CircleShape shot(6.f);
@@ -73,9 +102,19 @@ int main() {
     sf::RectangleShape rock({40, 40});
     rock.setPosition({450, 280});
 
-    // кнопки в главном меню и меню паузы
+    // кнопки в главном меню, меню паузы и в настройках
     sf::RectangleShape newButton({240, 64});
     newButton.setPosition({280, 282});
+    sf::RectangleShape mainSettingsButton({216, 44});
+    mainSettingsButton.setPosition({288, 400});
+    sf::RectangleShape settingsBackButton({110, 50});
+    settingsBackButton.setPosition({185, 450});
+    sf::RectangleShape settingsApplyButton({120, 50});
+    settingsApplyButton.setPosition({535, 450});
+    sf::RectangleShape displayModeLeftButton({40, 40});
+    displayModeLeftButton.setPosition({387, 260});
+    sf::RectangleShape displayModeRightButton({40, 40});
+    displayModeRightButton.setPosition({657, 260});
     sf::RectangleShape exitButton({240, 52});
     exitButton.setPosition({280, 445});
     sf::RectangleShape resumeButton({340, 52});
@@ -84,6 +123,8 @@ int main() {
     pauseExitButton.setPosition({270, 398});
     sf::RectangleShape returnButton({290, 48});
     returnButton.setPosition({270, 345});
+    sf::RectangleShape settingsButton({200, 46});
+    settingsButton.setPosition({315, 290});
 
     // стены комнаты для отрисовки и проверки столкновений
     std::array walls{rightWall, leftWall, topWall, bottomWall};
@@ -126,8 +167,10 @@ int main() {
         screen = Screen::Playing;
     };
 
-    sf::RectangleShape pauseOverlay({800, 600});
+    sf::RectangleShape pauseOverlay({gameView.getSize()});
+    pauseOverlay.setPosition(gameView.getCenter() - gameView.getSize() / 2.f);
     pauseOverlay.setFillColor(sf::Color(0, 0, 0, 153));
+
     // сам цикл игры
     while (window.isOpen()) {
         auto elapsed{frameClock.restart()};
@@ -135,6 +178,8 @@ int main() {
         if (shotCooldown > 0 && screen == Screen::Playing) {
             shotCooldown -= deltaSeconds;
         }
+
+        bool applyDisplayModeRequested{false};
 
         // ивент для распознования действий игрока
         while (auto event = window.pollEvent()) {
@@ -154,12 +199,40 @@ int main() {
                 auto resumeBounds = resumeButton.getGlobalBounds();
                 auto pauseExitBounds = pauseExitButton.getGlobalBounds();
                 auto returnBounds = returnButton.getGlobalBounds();
+                auto settingssBounds = settingsButton.getGlobalBounds();
+                auto mainSettingsBounds = mainSettingsButton.getGlobalBounds();
+                auto settingsBackBounds = settingsBackButton.getGlobalBounds();
+                auto displayModeLeftBounds =
+                    displayModeLeftButton.getGlobalBounds();
+                auto displayModeRightBounds =
+                    displayModeRightButton.getGlobalBounds();
+                auto settingsApplyBounds =
+                    settingsApplyButton.getGlobalBounds();
                 bool clickedNew = newBounds.contains(clickPosition);
                 bool clickedExit = exitBounds.contains(clickPosition);
                 bool clickedResume = resumeBounds.contains(clickPosition);
                 bool clickedExitButton =
                     pauseExitBounds.contains(clickPosition);
                 bool clickedReturn = returnBounds.contains(clickPosition);
+                bool clickedSettings = settingssBounds.contains(clickPosition);
+                bool clickedMainSettings =
+                    mainSettingsBounds.contains(clickPosition);
+                bool clickedSettingsBack =
+                    settingsBackBounds.contains(clickPosition);
+                bool clickedDisplayModeLeft =
+                    displayModeLeftBounds.contains(clickPosition);
+                bool clickedDisplayModeRight =
+                    displayModeRightBounds.contains(clickPosition);
+                bool clickedApply = settingsApplyBounds.contains(clickPosition);
+                if (clickedApply && screen == Screen::Settings &&
+                    mouseButtonPressed->button == sf::Mouse::Button::Left) {
+                    applyDisplayModeRequested = true;
+                }
+                if ((clickedDisplayModeLeft || clickedDisplayModeRight) &&
+                    screen == Screen::Settings &&
+                    mouseButtonPressed->button == sf::Mouse::Button::Left) {
+                    pendingFullscreen = !pendingFullscreen;
+                }
                 if (clickedNew && screen == Screen::MainMenu &&
                     mouseButtonPressed->button == sf::Mouse::Button::Left) {
                     startNewGame();
@@ -178,6 +251,24 @@ int main() {
                     mouseButtonPressed->button == sf::Mouse::Button::Left) {
                     screen = Screen::MainMenu;
                 }
+                if (clickedSettings && screen == Screen::Pause) {
+                    if (mouseButtonPressed->button == sf::Mouse::Button::Left) {
+                        settingsReturnScreen = screen;
+                        screen = Screen::Settings;
+                    }
+                    continue;
+                }
+                if (clickedMainSettings && screen == Screen::MainMenu) {
+                    if (mouseButtonPressed->button == sf::Mouse::Button::Left) {
+                        settingsReturnScreen = screen;
+                        screen = Screen::Settings;
+                    }
+                }
+                if (clickedSettingsBack && screen == Screen::Settings &&
+                    mouseButtonPressed->button == sf::Mouse::Button::Left) {
+                    screen = settingsReturnScreen;
+                    continue;
+                }
             }
 
             // выстрелы слез в определенном направлении
@@ -185,6 +276,12 @@ int main() {
                 if (screen == Screen::MainMenu) {
                     if (keyPressed->code == sf::Keyboard::Key::Enter) {
                         startNewGame();
+                    }
+                    continue;
+                }
+                if (screen == Screen::Settings) {
+                    if (keyPressed->code == sf::Keyboard::Key::Escape) {
+                        screen = settingsReturnScreen;
                     }
                     continue;
                 }
@@ -221,10 +318,35 @@ int main() {
         }
 
         if (window.isOpen()) {
+
+            // смена режима окна в настройках
+            if (applyDisplayModeRequested &&
+                pendingFullscreen != appliedFullscreen) {
+                window.create(mode, "tiny-crypt",
+                              pendingFullscreen ? sf::State::Fullscreen
+                                                : sf::State::Windowed);
+                window.setView(gameView);
+                window.setKeyRepeatEnabled(false);
+                appliedFullscreen = pendingFullscreen;
+            }
+
             // главное меню
             if (screen == Screen::MainMenu) {
                 window.clear(sf::Color::Black);
                 window.draw(menuSprite);
+                window.display();
+                continue;
+            }
+
+            // меню настроек
+            if (screen == Screen::Settings) {
+                window.clear(sf::Color::Black);
+                window.draw(settingsSprite);
+                auto displayModeLabel =
+                    pendingFullscreen ? "FULLSCREEN" : "WINDOWED";
+                displayModeText.setString(displayModeLabel);
+                displayModeText.setPosition({470, 261});
+                window.draw(displayModeText);
                 window.display();
                 continue;
             }
