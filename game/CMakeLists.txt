@@ -10,9 +10,15 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 
 add_executable(tiny-crypt main.cpp)
 
+include(FetchContent)
+
+target_link_libraries(
+    tiny-crypt 
+    PRIVATE SFML::Graphics nlohmann_json::nlohmann_json
+)
+
 # --- SFML --- #
 
-include(FetchContent)
 FetchContent_Declare(
     SFML
     GIT_REPOSITORY https://github.com/SFML/SFML.git
@@ -21,9 +27,16 @@ FetchContent_Declare(
 
 FetchContent_MakeAvailable(SFML)
 
-target_link_libraries(tiny-crypt PRIVATE SFML::Graphics)
+# --- json reader ---
 
-# --- main menu ---
+FetchContent_Declare(
+    json
+    URL https://github.com/nlohmann/json/releases/download/v3.12.0/json.tar.xz
+)
+
+FetchContent_MakeAvailable(json)
+
+# --- main game ---
 
 configure_file(
     "../assets/ui/main-menu.png"
@@ -46,5 +59,11 @@ configure_file(
 configure_file(
     "../assets/ui/LilitaOne-Regular.ttf"
     "assets/ui/LilitaOne-Regular.ttf"
+    COPYONLY
+)
+
+configure_file(
+    "../rooms/normal-01.json"
+    "rooms/normal-01.json"
     COPYONLY
 )
