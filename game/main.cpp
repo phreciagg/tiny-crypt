@@ -16,7 +16,7 @@ struct Shot {
     float distanceTraveled{};
 };
 
-enum class Screen { MainMenu, Playing };
+enum class Screen { MainMenu, Playing, Pause };
 
 void wallCycle(auto& activeWalls, auto& playerBounds, auto& previousPosition,
                auto& player) {
@@ -47,8 +47,14 @@ int main() {
     if (!(menuTexture.loadFromFile("assets/ui/main-menu.png"))) {
         return 1;
     }
+    sf::Texture pauseTexture{};
+    if (!(pauseTexture.loadFromFile("assets/ui/pause-menu.png"))) {
+        return 1;
+    }
     sf::Sprite menuSprite{menuTexture};
     menuSprite.setPosition({70, 39});
+    sf::Sprite pauseSprite{pauseTexture};
+    pauseSprite.setPosition({146, 94});
     sf::RectangleShape player({40.f, 40.f});
     player.setPosition({380, 280});
     sf::CircleShape shot(6.f);
@@ -66,10 +72,18 @@ int main() {
     door.setFillColor(sf::Color::Green);
     sf::RectangleShape rock({40, 40});
     rock.setPosition({450, 280});
+
+    // кнопки в главном меню и меню паузы
     sf::RectangleShape newButton({240, 64});
     newButton.setPosition({280, 282});
     sf::RectangleShape exitButton({240, 52});
     exitButton.setPosition({280, 445});
+    sf::RectangleShape resumeButton({340, 52});
+    resumeButton.setPosition({255, 230});
+    sf::RectangleShape pauseExitButton({284, 52});
+    pauseExitButton.setPosition({270, 398});
+    sf::RectangleShape returnButton({290, 48});
+    returnButton.setPosition({270, 345});
 
     // стены комнаты для отрисовки и проверки столкновений
     std::array walls{rightWall, leftWall, topWall, bottomWall};
@@ -100,11 +114,25 @@ int main() {
         shots.push_back(Shot{shot, shotDirection});
     };
 
+    // лямбда для того что бы при новой игре всё реально начиналось сначала
+    auto startNewGame = [&player, &screen, &inSecondRoom, &shots, &shotCooldown,
+                         &lastAttackKey, &wasOnDoor]() {
+        player.setPosition({380, 280});
+        inSecondRoom = false;
+        wasOnDoor = false;
+        shots.clear();
+        shotCooldown = 0;
+        lastAttackKey = sf::Keyboard::Key::Unknown;
+        screen = Screen::Playing;
+    };
+
+    sf::RectangleShape pauseOverlay({800, 600});
+    pauseOverlay.setFillColor(sf::Color(0, 0, 0, 153));
     // сам цикл игры
     while (window.isOpen()) {
         auto elapsed{frameClock.restart()};
         float deltaSeconds{elapsed.asSeconds()};
-        if (shotCooldown > 0) {
+        if (shotCooldown > 0 && screen == Screen::Playing) {
             shotCooldown -= deltaSeconds;
         }
 
@@ -123,15 +151,32 @@ int main() {
                     window.mapPixelToCoords(mouseButtonPressed->position);
                 auto newBounds = newButton.getGlobalBounds();
                 auto exitBounds = exitButton.getGlobalBounds();
+                auto resumeBounds = resumeButton.getGlobalBounds();
+                auto pauseExitBounds = pauseExitButton.getGlobalBounds();
+                auto returnBounds = returnButton.getGlobalBounds();
                 bool clickedNew = newBounds.contains(clickPosition);
                 bool clickedExit = exitBounds.contains(clickPosition);
+                bool clickedResume = resumeBounds.contains(clickPosition);
+                bool clickedExitButton =
+                    pauseExitBounds.contains(clickPosition);
+                bool clickedReturn = returnBounds.contains(clickPosition);
                 if (clickedNew && screen == Screen::MainMenu &&
+                    mouseButtonPressed->button == sf::Mouse::Button::Left) {
+                    startNewGame();
+                }
+                if ((clickedExit && screen == Screen::MainMenu &&
+                     mouseButtonPressed->button == sf::Mouse::Button::Left) ||
+                    (clickedExitButton && screen == Screen::Pause &&
+                     mouseButtonPressed->button == sf::Mouse::Button::Left)) {
+                    window.close();
+                }
+                if (clickedResume && screen == Screen::Pause &&
                     mouseButtonPressed->button == sf::Mouse::Button::Left) {
                     screen = Screen::Playing;
                 }
-                if (clickedExit && screen == Screen::MainMenu &&
+                if (clickedReturn && screen == Screen::Pause &&
                     mouseButtonPressed->button == sf::Mouse::Button::Left) {
-                    window.close();
+                    screen = Screen::MainMenu;
                 }
             }
 
@@ -139,8 +184,18 @@ int main() {
             if (auto keyPressed = event->getIf<sf::Event::KeyPressed>()) {
                 if (screen == Screen::MainMenu) {
                     if (keyPressed->code == sf::Keyboard::Key::Enter) {
-                        screen = Screen::Playing;
+                        startNewGame();
                     }
+                    continue;
+                }
+                if (keyPressed->code == sf::Keyboard::Key::Escape) {
+                    if (screen == Screen::Pause) {
+                        screen = Screen::Playing;
+                    } else {
+                        screen = Screen::Pause;
+                    }
+                }
+                if (screen == Screen::Pause) {
                     continue;
                 }
                 sf::Vector2f shotDirection({0, 0});
@@ -175,91 +230,100 @@ int main() {
             }
 
             const auto& activeWalls = inSecondRoom ? secondRoomWalls : walls;
-            sf::Vector2f direction({0.f, 0.f});
-
-            // движение игрока
-            if (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Right)) {
-                direction.x += 1.f;
-            }
-            if (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Left)) {
-                direction.x -= 1.f;
-            }
-            if (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Down)) {
-                direction.y += 1.f;
-            }
-            if (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Up)) {
-                direction.y -= 1.f;
-            }
-            if (direction.x != 0 || direction.y != 0) {
-                direction = direction.normalized();
-            }
-
-            // проверяем столкновение отдельно по каждой оси
-            // чтобы игрок мог скользить вдоль стены
-            auto previousPosition{player.getPosition()};
-            auto stepX{direction.x * (200.f * deltaSeconds)};
-            auto stepY{direction.y * (200.f * deltaSeconds)};
-            player.move({stepX, 0.f});
-            auto playerBounds{player.getGlobalBounds()};
-            if (rockCheck(inSecondRoom, rock, playerBounds)) {
-                player.setPosition(previousPosition);
-            }
-            // первый цикл по стенам по x
-            wallCycle(activeWalls, playerBounds, previousPosition, player);
-            previousPosition = player.getPosition();
-            player.move({0.f, stepY});
-            playerBounds = player.getGlobalBounds();
-            if (rockCheck(inSecondRoom, rock, playerBounds)) {
-                player.setPosition(previousPosition);
-            }
-            // второй цикл по стенам по y
-            wallCycle(activeWalls, playerBounds, previousPosition, player);
-
-            // переход из разных комнат при заходе в дверь
-            playerBounds = player.getGlobalBounds();
-            auto doorIntersection =
-                playerBounds.findIntersection(door.getGlobalBounds());
-            bool onDoor = doorIntersection.has_value();
-            if (onDoor && !wasOnDoor) {
-                inSecondRoom = !inSecondRoom;
-            }
-            wasOnDoor = onDoor;
-
-            // тоже дичь полнейшая клянусь
-            if (window.hasFocus() && shotCooldown <= 0 &&
-                lastAttackKey != sf::Keyboard::Key::Unknown &&
-                sf::Keyboard::isKeyPressed(lastAttackKey)) {
-                spawnShot(lastAttackDirection);
-                shotCooldown = shotInterval;
-            }
-
-            // реализация самих выстрелов
-            auto frameDistance = 350.f * deltaSeconds;
-            for (auto& shoot : shots) {
-                shoot.shape.move(shoot.direction * frameDistance);
-                shoot.distanceTraveled += frameDistance;
-            }
-
-            // проверка отвечающая true для одной слезы
-            // та ещё дичь
-            auto shouldRemoveShot = [&activeWalls, &inSecondRoom,
-                                     &rock](const auto& shot) {
-                if (shot.distanceTraveled >= 80) {
-                    return true;
+            if (screen == Screen::Playing) {
+                sf::Vector2f direction({0.f, 0.f});
+                // движение игрока
+                if (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Right)) {
+                    direction.x += 1.f;
                 }
-                if (rockCheck(inSecondRoom, rock,
-                              shot.shape.getGlobalBounds())) {
-                    return true;
+                if (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Left)) {
+                    direction.x -= 1.f;
+                }
+                if (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Down)) {
+                    direction.y += 1.f;
+                }
+                if (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Up)) {
+                    direction.y -= 1.f;
+                }
+                if (direction.x != 0 || direction.y != 0) {
+                    direction = direction.normalized();
+                }
+
+                // проверяем столкновение отдельно по каждой оси
+                // чтобы игрок мог скользить вдоль стены
+                auto previousPosition{player.getPosition()};
+                auto stepX{direction.x * (200.f * deltaSeconds)};
+                auto stepY{direction.y * (200.f * deltaSeconds)};
+                player.move({stepX, 0.f});
+                auto playerBounds{player.getGlobalBounds()};
+                if (rockCheck(inSecondRoom, rock, playerBounds)) {
+                    player.setPosition(previousPosition);
                 }
                 for (const auto& wall : activeWalls) {
-                    if ((shot.shape.getGlobalBounds())
-                            .findIntersection(wall.getGlobalBounds())) {
-                        return true;
+                    if (playerBounds.findIntersection(wall.getGlobalBounds())) {
+                        player.setPosition(previousPosition);
+                        break;
                     }
                 }
-                return false;
-            };
-            std::erase_if(shots, shouldRemoveShot);
+                previousPosition = player.getPosition();
+                player.move({0.f, stepY});
+                playerBounds = player.getGlobalBounds();
+                if (rockCheck(inSecondRoom, rock, playerBounds)) {
+                    player.setPosition(previousPosition);
+                }
+                for (const auto& wall : activeWalls) {
+                    if (playerBounds.findIntersection(wall.getGlobalBounds())) {
+                        player.setPosition(previousPosition);
+                        break;
+                    }
+                }
+
+                // переход из разных комнат при заходе в дверь
+                playerBounds = player.getGlobalBounds();
+                auto doorIntersection =
+                    playerBounds.findIntersection(door.getGlobalBounds());
+                bool onDoor = doorIntersection.has_value();
+                if (onDoor && !wasOnDoor) {
+                    inSecondRoom = !inSecondRoom;
+                }
+                wasOnDoor = onDoor;
+
+                // тоже дичь полнейшая клянусь
+                if (window.hasFocus() && shotCooldown <= 0 &&
+                    lastAttackKey != sf::Keyboard::Key::Unknown &&
+                    sf::Keyboard::isKeyPressed(lastAttackKey)) {
+                    spawnShot(lastAttackDirection);
+                    shotCooldown = shotInterval;
+                }
+
+                // реализация самих выстрелов
+                auto frameDistance = 350.f * deltaSeconds;
+                for (auto& shoot : shots) {
+                    shoot.shape.move(shoot.direction * frameDistance);
+                    shoot.distanceTraveled += frameDistance;
+                }
+
+                // проверка отвечающая true для одной слезы
+                // та ещё дичь
+                auto shouldRemoveShot = [&activeWalls, &inSecondRoom,
+                                         &rock](const auto& shot) {
+                    if (shot.distanceTraveled >= 80) {
+                        return true;
+                    }
+                    if (rockCheck(inSecondRoom, rock,
+                                  shot.shape.getGlobalBounds())) {
+                        return true;
+                    }
+                    for (const auto& wall : activeWalls) {
+                        if ((shot.shape.getGlobalBounds())
+                                .findIntersection(wall.getGlobalBounds())) {
+                            return true;
+                        }
+                    }
+                    return false;
+                };
+                std::erase_if(shots, shouldRemoveShot);
+            }
 
             window.clear();
             for (const auto& wall : activeWalls) {
@@ -273,6 +337,10 @@ int main() {
             window.draw(player);
             for (const auto& shoot : shots) {
                 window.draw(shoot.shape);
+            }
+            if (screen == Screen::Pause) {
+                window.draw(pauseOverlay);
+                window.draw(pauseSprite);
             }
             window.display();
         }
