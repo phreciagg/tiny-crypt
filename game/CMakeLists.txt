@@ -97,3 +97,9 @@ configure_file(
     "assets/ui/menu-background.png"
     COPYONLY
 )
+
+configure_file(
+    "../assets/ui/sprites/enemy-1-fly.png"
+    "assets/ui/sprites/enemy-1-fly.png"
+    COPYONLY
+)
