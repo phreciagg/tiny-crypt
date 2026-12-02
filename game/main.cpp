@@ -25,6 +25,7 @@ const std::string_view g_doorTexturePath{
     "assets/ui/doors/door-normal-right-open.png"};
 const std::string_view g_playerTexturePath{"assets/ui/sprites/player.png"};
 const std::string_view g_tearPath{"assets/ui/sprites/tear.png"};
+const std::string_view g_backgroundPath("assets/ui/menu-background.png");
 
 const std::string_view g_settingsFontPath{"assets/ui/LilitaOne-Regular.ttf"};
 struct Shot {
@@ -66,8 +67,9 @@ int main() {
     bool appliedFullscreen{false};
 
     // создание объектов сцены
-    sf::VideoMode mode({1920, 1080});
-    sf::RenderWindow window(mode, "tiny-crypt");
+    sf::VideoMode windowedMode({1600, 900});
+    sf::VideoMode fullscreenMode({1920, 1080});
+    sf::RenderWindow window(windowedMode, "tiny-crypt");
     sf::View gameView{};
     gameView.setCenter({400, 300});
     gameView.setSize({1066.67, 600});
@@ -95,6 +97,9 @@ int main() {
         return 1;
     sf::Texture tearTexture{};
     if (!(path(tearTexture, g_tearPath)))
+        return 1;
+    sf::Texture backgroundTexture{};
+    if (!(path(backgroundTexture, g_backgroundPath)))
         return 1;
 
     // проверка и подгрузка шрифта
@@ -167,6 +172,10 @@ int main() {
     playerSprite.setScale({0.125f, 0.125f});
     sf::Sprite tearSprite(tearTexture);
     tearSprite.setScale({0.0375f, 0.0375f});
+    sf::Sprite backgroundSprite(backgroundTexture);
+    backgroundSprite.setPosition(gameView.getCenter() -
+                                 gameView.getSize() / 2.f);
+    backgroundSprite.setScale({0.69445f, 0.69445f});
 
     sf::RectangleShape player({40.f, 40.f});
     player.setPosition({380, 280});
@@ -404,7 +413,8 @@ int main() {
             // смена режима окна в настройках
             if (applyDisplayModeRequested &&
                 pendingFullscreen != appliedFullscreen) {
-                window.create(mode, "tiny-crypt",
+                window.create(pendingFullscreen ? fullscreenMode : windowedMode,
+                              "tiny-crypt",
                               pendingFullscreen ? sf::State::Fullscreen
                                                 : sf::State::Windowed);
                 window.setView(gameView);
@@ -414,7 +424,8 @@ int main() {
 
             // главное меню
             if (screen == Screen::MainMenu) {
-                window.clear(sf::Color::Black);
+                window.clear();
+                window.draw(backgroundSprite);
                 window.draw(menuSprite);
                 window.display();
                 continue;
@@ -422,7 +433,8 @@ int main() {
 
             // меню настроек
             if (screen == Screen::Settings) {
-                window.clear(sf::Color::Black);
+                window.clear();
+                window.draw(backgroundSprite);
                 window.draw(settingsSprite);
                 auto displayModeLabel =
                     pendingFullscreen ? "FULLSCREEN" : "WINDOWED";
