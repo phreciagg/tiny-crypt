@@ -21,13 +21,30 @@ const std::string_view g_menuTexturePath{"assets/ui/main-menu.png"};
 const std::string_view g_pauseTexturePath{"assets/ui/pause-menu.png"};
 const std::string_view g_settingsTexturePath{"assets/ui/settings-menu.png"};
 const std::string_view g_roomTexturePath{"assets/ui/rooms/room-normal.png"};
-const std::string_view g_doorTexturePath{
+const std::string_view g_openRightDoorTexturePath{
     "assets/ui/doors/door-normal-right-open.png"};
 const std::string_view g_playerTexturePath{"assets/ui/sprites/player.png"};
 const std::string_view g_tearTexturePath{"assets/ui/sprites/tear.png"};
 const std::string_view g_backgroundTexturePath("assets/ui/menu-background.png");
 const std::string_view g_flyTexturePath("assets/ui/sprites/enemy-1-fly.png");
 const std::string_view g_gameOverTexturePath{"assets/ui/game-over.png"};
+const std::string_view g_closedRightDoorTexturePath(
+    "assets/ui/doors/door-normal-right-closed.png");
+const std::string_view
+    g_openLeftDoorTexturePath("assets/ui/doors/door-normal-left-open.png");
+const std::string_view
+    g_closedLeftDoorTexturePath("assets/ui/doors/door-normal-left-closed.png");
+const std::string_view g_bossRoomTexturePath("assets/ui/rooms/room-boss.png");
+const std::string_view
+    g_openBossDoorTexturePath("assets/ui/doors/door-boss-top-open.png");
+const std::string_view
+    g_closedBossDoorTexturePath("assets/ui/doors/door-boss-top-closed.png");
+const std::string_view g_bossTexturePath("assets/ui/sprites/boss.png");
+const std::string_view g_victoryTexturePath{"assets/ui/victory.png"};
+const std::string_view g_bossTearTexturePath{
+    "assets/ui/sprites/enemy-boss-tear.png"};
+const std::string_view g_enemy2TexturePath{"assets/ui/sprites/enemy-2.png"};
+const std::string_view g_slimeTexturePath{"assets/ui/sprites/enemy-3.png"};
 
 const std::string_view g_settingsFontPath{"assets/ui/LilitaOne-Regular.ttf"};
 struct Shot {
@@ -46,7 +63,7 @@ struct RoomTemplate {
     std::array<std::string, 7> grid{};
 };
 
-enum class Screen { MainMenu, Playing, Pause, Settings, GameOver };
+enum class Screen { MainMenu, Playing, Pause, Settings, GameOver, Victory };
 
 void wallCycle(auto& activeWalls, auto& playerBounds, auto& previousPosition,
                auto& player) {
@@ -96,8 +113,8 @@ int main() {
     sf::Texture roomTexture{};
     if (!(path(roomTexture, g_roomTexturePath)))
         return 1;
-    sf::Texture doorTexture{};
-    if (!(path(doorTexture, g_doorTexturePath)))
+    sf::Texture openRightDoorTexture{};
+    if (!(path(openRightDoorTexture, g_openRightDoorTexturePath)))
         return 1;
     sf::Texture playerTexture{};
     if (!(path(playerTexture, g_playerTexturePath)))
@@ -114,6 +131,39 @@ int main() {
     sf::Texture gameOverTexture{};
     if (!(path(gameOverTexture, g_gameOverTexturePath)))
         return 1;
+    sf::Texture closedRightDoorTexture{};
+    if (!(path(closedRightDoorTexture, g_closedRightDoorTexturePath)))
+        return 1;
+    sf::Texture openLeftDoorTexture{};
+    if (!(path(openLeftDoorTexture, g_openLeftDoorTexturePath)))
+        return 1;
+    sf::Texture closedLeftDoorTexture{};
+    if (!(path(closedLeftDoorTexture, g_closedLeftDoorTexturePath)))
+        return 1;
+    sf::Texture bossRoomTexture{};
+    if (!(path(bossRoomTexture, g_bossRoomTexturePath)))
+        return 1;
+    sf::Texture openBossDoorTexture{};
+    if (!(path(openBossDoorTexture, g_openBossDoorTexturePath)))
+        return 1;
+    sf::Texture closedBossDoorTexture{};
+    if (!(path(closedBossDoorTexture, g_closedBossDoorTexturePath)))
+        return 1;
+    sf::Texture bossTexture{};
+    if (!(path(bossTexture, g_bossTexturePath)))
+        return 1;
+    sf::Texture victoryTexture{};
+    if (!(path(victoryTexture, g_victoryTexturePath)))
+        return 1;
+    sf::Texture bossTearTexture{};
+    if (!(path(bossTearTexture, g_bossTearTexturePath)))
+        return 1;
+    sf::Texture enemy2Texture{};
+    if (!(path(enemy2Texture, g_enemy2TexturePath)))
+        return 1;
+    sf::Texture slimeTexture{};
+    if (!(path(slimeTexture, g_slimeTexturePath)))
+        return 1;
 
     // проверка и подгрузка шрифта
     sf::Font settingsFont{};
@@ -122,44 +172,51 @@ int main() {
         return 1;
     }
 
-    // читаем json
-    const std::string roomPath{"rooms/normal-01.json"};
-    std::ifstream roomFile{roomPath};
-    if (!(roomFile.is_open())) {
-        std::println("unable to open {}", roomPath);
-        return 1;
-    }
-    RoomTemplate room{};
-    try {
-        auto roomJson = nlohmann::json::parse(roomFile);
-        auto typeValue = roomJson.at("type");
-        room.type = typeValue.get<std::string>();
-        if (room.type != "normal" && room.type != "boss") {
-            std::println("unknown room type");
+    std::array<std::string, 3> roomPaths{
+        "rooms/start.json",
+        "rooms/combat.json",
+        "rooms/boss.json",
+    };
+    std::array<RoomTemplate, 3> rooms{};
+    for (std::size_t i{0}; i < rooms.size(); ++i) {
+        auto& roomPath = roomPaths[i];
+        auto& room = rooms[i];
+        std::ifstream roomFile{roomPath};
+        if (!(roomFile.is_open())) {
+            std::println("unable to open {}", roomPath);
             return 1;
         }
-        auto gridValue = roomJson.at("grid");
-        if (!(gridValue.is_array()) || gridValue.size() != room.grid.size()) {
-            std::println("an array of 7 was expected");
+        try {
+            auto roomJson = nlohmann::json::parse(roomFile);
+            auto typeValue = roomJson.at("type");
+            room.type = typeValue.get<std::string>();
+            if (room.type != "normal" && room.type != "boss") {
+                std::println("unknown room type");
+                return 1;
+            }
+            auto gridValue = roomJson.at("grid");
+            if (!(gridValue.is_array()) ||
+                gridValue.size() != room.grid.size()) {
+                std::println("an array of 7 was expected");
+                return 1;
+            }
+            room.grid = gridValue.get<std::array<std::string, 7>>();
+            for (auto& row : room.grid) {
+                if (row.size() != 14) {
+                    std::println("{}", row.size());
+                    return 1;
+                }
+                auto invalidColumn = row.find_first_not_of('.');
+                if (invalidColumn != std::string::npos) {
+                    std::println("dots only in the room grid");
+                    return 1;
+                }
+            }
+        } catch (const nlohmann::json::exception& error) {
+            std::println("{}, {}", roomPath, error.what());
             return 1;
         }
-        room.grid = gridValue.get<std::array<std::string, 7>>();
-        for (auto& row : room.grid) {
-            if (row.size() != 14) {
-                std::println("{}", row.size());
-                return 1;
-            }
-            auto invalidColumn = row.find_first_not_of('.');
-            if (invalidColumn != std::string::npos) {
-                std::println("dots only in the room grid");
-                return 1;
-            }
-        }
-    } catch (const nlohmann::json::exception& error) {
-        std::println("{}, {}", roomPath, error.what());
-        return 1;
     }
-
     // шрифт
     sf::Text displayModeText({settingsFont});
     displayModeText.setCharacterSize(24);
@@ -187,34 +244,95 @@ int main() {
     sf::Sprite gameOverSprite(gameOverTexture);
     gameOverSprite.setScale({0.365f, 0.365f});
     gameOverSprite.setPosition({144, 95});
+    sf::Sprite victorySprite(victoryTexture);
+    victorySprite.setScale({0.365f, 0.365f});
+    victorySprite.setPosition({144.f, 95.f});
+    sf::RectangleShape victoryExitButton({385.f, 60.f});
+    victoryExitButton.setPosition({220.f, 284.f});
 
     // спрайты для игры
     sf::Sprite roomSprite(roomTexture);
     roomSprite.setPosition({-44.44f, 50.f});
     roomSprite.setScale({0.463f, 0.463f});
-    sf::Sprite doorSprite(doorTexture);
-    doorSprite.setPosition({718.58f, 248.16f});
-    doorSprite.setScale({0.463f, 0.463f});
+    sf::Sprite rightDoorSprite(openRightDoorTexture);
+    rightDoorSprite.setPosition({718.58f, 248.16f});
+    rightDoorSprite.setScale({0.463f, 0.463f});
+    sf::Sprite leftDoorSprite(openLeftDoorTexture);
+    leftDoorSprite.setPosition({11.f, 248.16f});
+    leftDoorSprite.setScale({0.463f, 0.463f});
+    sf::Sprite rightBossDoorSprite(openBossDoorTexture);
+    rightBossDoorSprite.setPosition({754.f, 300.f});
+    rightBossDoorSprite.setRotation(sf::degrees(90.f));
+    rightBossDoorSprite.setScale({0.463f, 0.463f});
+    rightBossDoorSprite.setOrigin(sf::Vector2f{openBossDoorTexture.getSize()} /
+                                  2.f);
+    sf::Sprite leftBossDoorSprite(openBossDoorTexture);
+    leftBossDoorSprite.setPosition({46.f, 300.f});
+    leftBossDoorSprite.setRotation(sf::degrees(-90.f));
+    leftBossDoorSprite.setScale({0.463f, 0.463f});
+    leftBossDoorSprite.setOrigin(sf::Vector2f{openBossDoorTexture.getSize()} /
+                                 2.f);
     sf::Sprite playerSprite(playerTexture);
     playerSprite.setScale({0.125f, 0.125f});
     sf::Sprite tearSprite(tearTexture);
     tearSprite.setScale({0.0375f, 0.0375f});
     sf::Sprite flySprite(flyTexture);
     flySprite.setScale({0.2143f, 0.2143f});
+    sf::Sprite enemy2Sprite(enemy2Texture);
+    enemy2Sprite.setScale({0.15f, 0.15f});
+    sf::Sprite slimeSprite(slimeTexture);
+    slimeSprite.setScale({0.18f, 0.18f});
+    std::array<sf::Sprite*, 3> enemySprites{
+        &flySprite,
+        &enemy2Sprite,
+        &slimeSprite,
+    };
+    for (auto* sprite : enemySprites) {
+        sprite->setOrigin(sprite->getLocalBounds().size / 2.f);
+    }
+    sf::Sprite bossTearSprite(bossTearTexture);
+    bossTearSprite.setOrigin({160.f, 160.f});
+    bossTearSprite.setScale({0.05, 0.05f});
+    sf::Sprite bossSprite(bossTexture);
+    bossSprite.setOrigin({210.f, 220.f});
+    bossSprite.setPosition({400.f, 300.f});
+    bossSprite.setScale({0.2045f, 0.2045f});
 
     // персонаж и слезы
     sf::RectangleShape player({40.f, 40.f});
     player.setPosition({380, 280});
     sf::CircleShape shot(6.f);
     std::vector<Shot> shots{};
+    std::vector<Shot> bossShots{};
     float playerHp{3.f};
     float damageCooldown{0.f};
 
-    // муха.
-    Enemy fly{};
-    fly.shape.setSize({30, 30});
-    fly.shape.setPosition({500, 280});
-    fly.shape.setFillColor(sf::Color::Yellow);
+    std::array<Enemy, 3> enemies{};
+    std::array<sf::Vector2f, 3> enemySpawns{{
+        {500.f, 280.f},
+        {440.f, 190.f},
+        {525.f, 365.f},
+    }};
+
+    auto resetEnemies = [&enemies, &enemySpawns]() {
+        for (std::size_t i{0}; i < enemies.size(); ++i) {
+            enemies[i].shape.setSize({30.f, 30.f});
+            enemies[i].shape.setPosition(enemySpawns[i]);
+            enemies[i].hp = 5.f;
+        }
+    };
+    resetEnemies();
+
+    auto enemiesAlive = [&enemies]() {
+        return std::ranges::any_of(
+            enemies, [](const Enemy& enemy) { return enemy.hp > 0.f; });
+    };
+
+    // босс
+    Enemy boss{};
+    boss.shape.setSize({90.f, 90.f});
+    boss.shape.setPosition({355.f, 255.f});
+    boss.hp = 20.f;
 
     // коллизия стен и дверей
     sf::RectangleShape leftWall({65, 320});
@@ -227,8 +345,10 @@ int main() {
     sf::RectangleShape bottomWall({778, 69});
     bottomWall.setPosition({11, 461});
 
-    sf::RectangleShape door({24, 80});
-    door.setPosition({700, 260});
+    sf::RectangleShape rightDoor({24, 80});
+    rightDoor.setPosition({700, 260});
+    sf::RectangleShape leftDoor({24, 80});
+    leftDoor.setPosition({76, 260});
 
     // кнопки в главном меню, меню паузы, настройках и на экране смерти
     sf::RectangleShape newButton({240, 64});
@@ -264,13 +384,14 @@ int main() {
     // покраска второй комнаты в циановый
     auto secondRoomWalls = walls;
 
-    bool inSecondRoom{false};
+    int currentRoom{0};
 
     // переключаем комнату только в момент входа в дверь
     bool wasOnDoor{false};
 
     float shotInterval{1.f / 2.73f};
     float shotCooldown{0.f};
+    float bossShotCooldown{0.f};
     sf::Clock frameClock({});
 
     sf::Keyboard::Key lastAttackKey{sf::Keyboard::Key::Unknown};
@@ -285,17 +406,21 @@ int main() {
     };
 
     // лямбда для того что бы при новой игре всё реально начиналось сначала
-    auto startNewGame = [&player, &screen, &inSecondRoom, &shots, &shotCooldown,
-                         &lastAttackKey, &wasOnDoor, &fly, &playerHp,
-                         &damageCooldown]() {
+    auto startNewGame = [&player, &screen, &currentRoom, &shots, &shotCooldown,
+                         &lastAttackKey, &wasOnDoor, &resetEnemies, &playerHp,
+                         &damageCooldown, &bossShots, &boss,
+                         &bossShotCooldown]() {
         player.setPosition({380, 280});
-        inSecondRoom = false;
+        currentRoom = 0;
         wasOnDoor = false;
         shots.clear();
-        fly.hp = 5.f;
+        resetEnemies();
         playerHp = 3.f;
         damageCooldown = 0.f;
         shotCooldown = 0;
+        bossShots.clear();
+        boss.hp = 20.f;
+        bossShotCooldown = 0.f;
         lastAttackKey = sf::Keyboard::Key::Unknown;
         screen = Screen::Playing;
     };
@@ -417,6 +542,13 @@ int main() {
                     screen = Screen::MainMenu;
                     continue;
                 }
+                if (screen == Screen::Victory &&
+                    mouseButtonPressed->button == sf::Mouse::Button::Left &&
+                    victoryExitButton.getGlobalBounds().contains(
+                        clickPosition)) {
+                    screen = Screen::MainMenu;
+                    continue;
+                }
             }
 
             // выстрелы слез в определенном направлении
@@ -425,6 +557,9 @@ int main() {
                     if (keyPressed->code == sf::Keyboard::Key::Enter) {
                         startNewGame();
                     }
+                    continue;
+                }
+                if (screen == Screen::Victory) {
                     continue;
                 }
                 if (screen == Screen::Settings) {
@@ -508,7 +643,8 @@ int main() {
                 continue;
             }
 
-            const auto& activeWalls = inSecondRoom ? secondRoomWalls : walls;
+            const auto& activeWalls =
+                currentRoom == 1 ? secondRoomWalls : walls;
             if (screen == Screen::Playing) {
                 sf::Vector2f direction({0.f, 0.f});
                 if (damageCooldown > 0) {
@@ -557,13 +693,31 @@ int main() {
 
                 // переход из разных комнат при заходе в дверь
                 playerBounds = player.getGlobalBounds();
-                auto doorIntersection =
-                    playerBounds.findIntersection(door.getGlobalBounds());
-                bool onDoor = doorIntersection.has_value();
-                if (onDoor && !wasOnDoor) {
-                    inSecondRoom = !inSecondRoom;
+
+                bool onLeftDoor =
+                    playerBounds.findIntersection(leftDoor.getGlobalBounds())
+                        .has_value();
+                bool onRightDoor =
+                    playerBounds.findIntersection(rightDoor.getGlobalBounds())
+                        .has_value();
+                bool doorsUnlocked = currentRoom != 1 || !enemiesAlive();
+                if ((!wasOnDoor && doorsUnlocked) &&
+                    (currentRoom != 2 || boss.hp <= 0.f)) {
+                    int previousRoom = currentRoom;
+                    if (onRightDoor && currentRoom < 2) {
+                        ++currentRoom;
+                        player.setPosition({104.f, 280.f});
+                    } else if (onLeftDoor && currentRoom > 0) {
+                        --currentRoom;
+                        player.setPosition({640.f, 280.f});
+                    }
+                    if (currentRoom != previousRoom) {
+                        bossShots.clear();
+                        shots.clear();
+                        playerBounds = player.getGlobalBounds();
+                    }
                 }
-                wasOnDoor = onDoor;
+                wasOnDoor = onLeftDoor || onRightDoor;
 
                 // тоже дичь полнейшая клянусь
                 if (window.hasFocus() && shotCooldown <= 0 &&
@@ -580,10 +734,52 @@ int main() {
                     shoot.distanceTraveled += frameDistance;
                 }
 
+                // рисуем босса и его тычки
+                if (currentRoom == 2 && boss.hp > 0.f) {
+                    bossShotCooldown -= deltaSeconds;
+                    if (bossShotCooldown <= 0.f) {
+                        auto toPlayer =
+                            player.getPosition() - sf::Vector2f{400.f, 300.f};
+                        if (toPlayer != sf::Vector2f{}) {
+                            Shot bossShot;
+                            bossShot.shape.setRadius(8.f);
+                            bossShot.shape.setPosition({400.f, 300.f});
+                            bossShot.shape.setOrigin({8.f, 8.f});
+                            bossShot.direction = toPlayer.normalized();
+                            bossShots.push_back(bossShot);
+                            bossShotCooldown = 1.f;
+                        }
+                    }
+                }
+
+                for (auto& shots : bossShots) {
+                    shots.shape.move(shots.direction * (180.f * deltaSeconds));
+                }
+                auto shouldRemoveBossShot =
+                    [&activeWalls, &playerBounds, &playerHp,
+                     &damageCooldown](const auto& bossShot) {
+                        for (const auto& wall : activeWalls) {
+                            if ((bossShot.shape.getGlobalBounds())
+                                    .findIntersection(wall.getGlobalBounds())) {
+                                return true;
+                            }
+                        }
+                        if (bossShot.shape.getGlobalBounds().findIntersection(
+                                playerBounds)) {
+                            if (damageCooldown <= 0.f) {
+                                playerHp -= 0.5f;
+                                damageCooldown = 1.f;
+                            }
+                            return true;
+                        }
+                        return false;
+                    };
+                std::erase_if(bossShots, shouldRemoveBossShot);
+
                 // проверка отвечающая true для одной слезы
                 // та ещё дичь
-                auto shouldRemoveShot = [&activeWalls, &fly,
-                                         &inSecondRoom](const auto& shot) {
+                auto shouldRemoveShot = [&activeWalls, &enemies, &currentRoom,
+                                         &boss](const auto& shot) {
                     if (shot.distanceTraveled >= 80) {
                         return true;
                     }
@@ -593,36 +789,110 @@ int main() {
                             return true;
                         }
                     }
-                    if (inSecondRoom && fly.hp > 0 &&
+                    if (currentRoom == 1) {
+                        for (auto& enemy : enemies) {
+                            if (enemy.hp > 0.f &&
+                                shot.shape.getGlobalBounds().findIntersection(
+                                    enemy.shape.getGlobalBounds())) {
+                                enemy.hp -= 3.5f;
+                                return true;
+                            }
+                        }
+                    }
+
+                    // ахахаха условие
+                    if (currentRoom == 2 && boss.hp > 0.1f &&
                         shot.shape.getGlobalBounds().findIntersection(
-                            fly.shape.getGlobalBounds())) {
-                        fly.hp -= 3.5f;
+                            boss.shape.getGlobalBounds())) {
+                        boss.hp -= 3.5f;
                         return true;
                     }
                     return false;
                 };
                 std::erase_if(shots, shouldRemoveShot);
-                if (inSecondRoom && fly.hp > 0 && damageCooldown <= 0 &&
-                    playerBounds.findIntersection(
-                        fly.shape.getGlobalBounds())) {
-                    playerHp -= 0.5f;
-                    if (playerHp <= 0.f) {
-                        playerHp = 0.f;
-                        screen = Screen::GameOver;
+
+                if (currentRoom == 1) {
+                    for (auto& enemy : enemies) {
+                        if (enemy.hp <= 0.1f) {
+                            continue;
+                        }
+                        auto toPlayer =
+                            player.getPosition() - enemy.shape.getPosition();
+                        if (toPlayer != sf::Vector2f{}) {
+                            auto step = std::min(60.f * deltaSeconds,
+                                                 toPlayer.length());
+                            enemy.shape.move(toPlayer.normalized() * step);
+                        }
+                        if (damageCooldown <= 0.f &&
+                            playerBounds.findIntersection(
+                                enemy.shape.getGlobalBounds())) {
+                            playerHp -= 0.5f;
+                            damageCooldown = 1.f;
+                        }
                     }
-                    damageCooldown = 1.f;
+                }
+                if (playerHp <= 0.f) {
+                    playerHp = 0.f;
+                    screen = Screen::GameOver;
+                } else if (currentRoom == 2 && boss.hp <= 0.f) {
+                    screen = Screen::Victory;
                 }
             }
 
             // отрисовка всего по порядку
             window.clear();
+            roomSprite.setTexture(rooms[currentRoom].type == "boss"
+                                      ? bossRoomTexture
+                                      : roomTexture,
+                                  true);
             window.draw(roomSprite);
-            window.draw(doorSprite);
-            if (inSecondRoom && fly.hp > 0) {
-                auto flyPosition = fly.shape.getPosition();
-                flyPosition.y += 4.3f;
-                flySprite.setPosition(flyPosition);
-                window.draw(flySprite);
+
+            bool doorsLocked = currentRoom == 1 && enemiesAlive();
+            if (currentRoom < 2) {
+                if (currentRoom == 1) {
+                    rightBossDoorSprite.setTexture(doorsLocked
+                                                       ? closedBossDoorTexture
+                                                       : openBossDoorTexture,
+                                                   true);
+                    window.draw(rightBossDoorSprite);
+                } else {
+                    window.draw(rightDoorSprite);
+                }
+            }
+            if (currentRoom > 0) {
+                if (currentRoom == 2) {
+                    leftBossDoorSprite.setTexture(boss.hp > 0.1f
+                                                      ? closedBossDoorTexture
+                                                      : openBossDoorTexture,
+                                                  true);
+                    window.draw(leftBossDoorSprite);
+                } else {
+                    leftDoorSprite.setTexture(doorsLocked
+                                                  ? closedLeftDoorTexture
+                                                  : openLeftDoorTexture,
+                                              true);
+                    window.draw(leftDoorSprite);
+                }
+            }
+
+            if (currentRoom == 1) {
+                for (std::size_t i{0}; i < enemies.size(); ++i) {
+                    if (enemies[i].hp > 0.f) {
+                        auto& sprite = *enemySprites[i];
+                        sprite.setPosition(enemies[i].shape.getPosition() +
+                                           sf::Vector2f{15.f, 15.f});
+                        window.draw(sprite);
+                    }
+                }
+            }
+            if (currentRoom == 2 && boss.hp > 0.f) {
+                window.draw(bossSprite);
+            }
+            if (currentRoom == 2) {
+                for (auto& shots : bossShots) {
+                    bossTearSprite.setPosition(shots.shape.getPosition());
+                    window.draw(bossTearSprite);
+                }
             }
             auto spritePosition = player.getPosition();
             spritePosition.y -= 8.f;
@@ -642,6 +912,10 @@ int main() {
             if (screen == Screen::GameOver) {
                 window.draw(pauseOverlay);
                 window.draw(gameOverSprite);
+            }
+            if (screen == Screen::Victory) {
+                window.draw(pauseOverlay);
+                window.draw(victorySprite);
             }
             window.display();
         }
