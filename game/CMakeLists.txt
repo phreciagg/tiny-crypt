@@ -91,3 +91,9 @@ configure_file(
     "assets/ui/sprites/tear.png"
     COPYONLY
 )
+
+configure_file(
+    "../assets/ui/menu-background.png"
+    "assets/ui/menu-background.png"
+    COPYONLY
+)
