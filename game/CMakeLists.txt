@@ -62,11 +62,9 @@ configure_file(
     COPYONLY
 )
 
-configure_file(
-    "../rooms/normal-01.json"
-    "rooms/normal-01.json"
-    COPYONLY
-)
+foreach(room IN ITEMS start combat boss)
+    configure_file("../rooms/${room}.json" "rooms/${room}.json" COPYONLY)
+endforeach()
 
 configure_file(
     "../assets/ui/rooms/room-normal.png"
@@ -107,5 +105,71 @@ configure_file(
 configure_file(
     "../assets/ui/game-over.png"
     "assets/ui/game-over.png"
+    COPYONLY
+)
+
+configure_file(
+    "../assets/ui/doors/door-normal-right-closed.png"
+    "assets/ui/doors/door-normal-right-closed.png"
+    COPYONLY
+)
+
+configure_file(
+    "../assets/ui/doors/door-normal-left-open.png"
+    "assets/ui/doors/door-normal-left-open.png"
+    COPYONLY
+)
+
+configure_file(
+    "../assets/ui/doors/door-normal-left-closed.png"
+    "assets/ui/doors/door-normal-left-closed.png"
+    COPYONLY
+)
+
+configure_file(
+    "../assets/ui/rooms/room-boss.png"
+    "assets/ui/rooms/room-boss.png"
+    COPYONLY
+)
+
+configure_file(
+    "../assets/ui/doors/door-boss-top-open.png"
+    "assets/ui/doors/door-boss-top-open.png"
+    COPYONLY
+)
+
+configure_file(
+    "../assets/ui/doors/door-boss-top-closed.png"
+    "assets/ui/doors/door-boss-top-closed.png"
+    COPYONLY
+)
+
+configure_file(
+    "../assets/ui/sprites/boss.png"
+    "assets/ui/sprites/boss.png"
+    COPYONLY
+)
+
+configure_file(
+    "../assets/ui/victory.png"
+    "assets/ui/victory.png"
+    COPYONLY
+)
+
+configure_file(
+    "../assets/ui/sprites/enemy-boss-tear.png"
+    "assets/ui/sprites/enemy-boss-tear.png"
+    COPYONLY
+)
+
+configure_file(
+    "../assets/ui/sprites/enemy-2.png"
+    "assets/ui/sprites/enemy-2.png"
+    COPYONLY
+)
+
+configure_file(
+    "../assets/ui/sprites/enemy-3.png"
+    "assets/ui/sprites/enemy-3.png"
     COPYONLY
 )
