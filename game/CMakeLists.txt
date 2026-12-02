@@ -67,3 +67,27 @@ configure_file(
     "rooms/normal-01.json"
     COPYONLY
 )
+
+configure_file(
+    "../assets/ui/rooms/room-normal.png"
+    "assets/ui/rooms/room-normal.png"
+    COPYONLY
+)
+
+configure_file(
+    "../assets/ui/doors/door-normal-right-open.png"
+    "assets/ui/doors/door-normal-right-open.png"
+    COPYONLY
+)
+
+configure_file(
+    "../assets/ui/sprites/player.png"
+    "assets/ui/sprites/player.png"
+    COPYONLY
+)
+
+configure_file(
+    "../assets/ui/sprites/tear.png"
+    "assets/ui/sprites/tear.png"
+    COPYONLY
+)

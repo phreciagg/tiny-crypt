@@ -14,8 +14,19 @@
 #include <nlohmann/json.hpp>
 #include <print>
 #include <string>
+#include <string_view>
 #include <vector>
 
+const std::string_view g_menuTexturePath{"assets/ui/main-menu.png"};
+const std::string_view g_pauseTexturePath{"assets/ui/pause-menu.png"};
+const std::string_view g_settingsTexturePath{"assets/ui/settings-menu.png"};
+const std::string_view g_roomTexturePath{"assets/ui/rooms/room-normal.png"};
+const std::string_view g_doorTexturePath{
+    "assets/ui/doors/door-normal-right-open.png"};
+const std::string_view g_playerTexturePath{"assets/ui/sprites/player.png"};
+const std::string_view g_tearPath{"assets/ui/sprites/tear.png"};
+
+const std::string_view g_settingsFontPath{"assets/ui/LilitaOne-Regular.ttf"};
 struct Shot {
     sf::CircleShape shape{};
     sf::Vector2f direction{};
@@ -39,6 +50,14 @@ void wallCycle(auto& activeWalls, auto& playerBounds, auto& previousPosition,
     }
 }
 
+bool path(auto& texture, const auto texturePath) {
+    if (!(texture.loadFromFile(texturePath))) {
+        std::println("unable to open {}", texturePath);
+        return false;
+    }
+    return true;
+}
+
 int main() {
     Screen screen{Screen::MainMenu};
     Screen settingsReturnScreen{};
@@ -55,29 +74,33 @@ int main() {
     window.setView(gameView);
     window.setKeyRepeatEnabled(false);
 
-    // создание и проверка загрузки ассетов, комнат
+    // создание и проверка загрузки ассетов, комнат, дверей
     sf::Texture menuTexture{};
-    const std::string menuTexturePath{"assets/ui/main-menu.png"};
-    if (!(menuTexture.loadFromFile(menuTexturePath))) {
-        std::println("unable to open {}", menuTexturePath);
+    if (!(path(menuTexture, g_menuTexturePath)))
         return 1;
-    }
     sf::Texture pauseTexture{};
-    const std::string pauseTexturePath{"assets/ui/pause-menu.png"};
-    if (!(pauseTexture.loadFromFile(pauseTexturePath))) {
-        std::println("unable to open {}", pauseTexturePath);
+    if (!(path(pauseTexture, g_pauseTexturePath)))
         return 1;
-    }
     sf::Texture settingsTexture{};
-    const std::string settingsTexturePath{"assets/ui/settings-menu.png"};
-    if (!(settingsTexture.loadFromFile(settingsTexturePath))) {
-        std::println("unable to open {}", settingsTexturePath);
+    if (!(path(settingsTexture, g_settingsTexturePath)))
         return 1;
-    }
+    sf::Texture roomTexture{};
+    if (!(path(roomTexture, g_roomTexturePath)))
+        return 1;
+    sf::Texture doorTexture{};
+    if (!(path(doorTexture, g_doorTexturePath)))
+        return 1;
+    sf::Texture playerTexture{};
+    if (!(path(playerTexture, g_playerTexturePath)))
+        return 1;
+    sf::Texture tearTexture{};
+    if (!(path(tearTexture, g_tearPath)))
+        return 1;
+
+    // проверка и подгрузка шрифта
     sf::Font settingsFont{};
-    const std::string settingsFontPath{"assets/ui/LilitaOne-Regular.ttf"};
-    if (!(settingsFont.openFromFile(settingsFontPath))) {
-        std::println("unable to open {}", settingsFontPath);
+    if (!(settingsFont.openFromFile(g_settingsFontPath))) {
+        std::println("unable to open {}", g_settingsFontPath);
         return 1;
     }
 
@@ -119,33 +142,50 @@ int main() {
         return 1;
     }
 
+    // шрифт
     sf::Text displayModeText({settingsFont});
     displayModeText.setCharacterSize(24);
     displayModeText.setFillColor(sf::Color::Black);
+
+    // спрайты всего подряд
     sf::Sprite menuSprite{menuTexture};
     menuSprite.setPosition({70, 39});
     menuSprite.setScale({0.468f, 0.468f});
     sf::Sprite pauseSprite{pauseTexture};
     pauseSprite.setPosition({146, 94});
     pauseSprite.setScale({0.365f, 0.365f});
-    sf::Sprite settingsSprite({settingsTexture});
+    sf::Sprite settingsSprite(settingsTexture);
     settingsSprite.setPosition({72, 63.5});
     settingsSprite.setScale({0.444f, 0.444f});
+    sf::Sprite roomSprite(roomTexture);
+    roomSprite.setPosition({-44.44f, 50.f});
+    roomSprite.setScale({0.463f, 0.463f});
+    sf::Sprite doorSprite(doorTexture);
+    doorSprite.setPosition({718.58f, 248.16f});
+    doorSprite.setScale({0.463f, 0.463f});
+    sf::Sprite playerSprite(playerTexture);
+    playerSprite.setScale({0.125f, 0.125f});
+    sf::Sprite tearSprite(tearTexture);
+    tearSprite.setScale({0.0375f, 0.0375f});
+
     sf::RectangleShape player({40.f, 40.f});
     player.setPosition({380, 280});
     sf::CircleShape shot(6.f);
     std::vector<Shot> shots{};
-    sf::RectangleShape rightWall({24, 320});
-    rightWall.setPosition({560, 140});
-    sf::RectangleShape leftWall({24, 320});
-    leftWall.setPosition({240, 140});
-    sf::RectangleShape topWall({344, 24});
-    topWall.setPosition({240, 140});
-    sf::RectangleShape bottomWall({344, 24});
-    bottomWall.setPosition({240, 436});
+
+    // коллизия стен и дверей
+    sf::RectangleShape leftWall({65, 320});
+    leftWall.setPosition({11, 141});
+    sf::RectangleShape rightWall({65, 320});
+    rightWall.setPosition({724, 141});
+
+    sf::RectangleShape topWall({778, 69});
+    topWall.setPosition({11, 72});
+    sf::RectangleShape bottomWall({778, 69});
+    bottomWall.setPosition({11, 461});
+
     sf::RectangleShape door({24, 80});
-    door.setPosition({536, 260});
-    door.setFillColor(sf::Color::Green);
+    door.setPosition({700, 260});
 
     // кнопки в главном меню, меню паузы и в настройках
     sf::RectangleShape newButton({240, 64});
@@ -176,9 +216,6 @@ int main() {
 
     // покраска второй комнаты в циановый
     auto secondRoomWalls = walls;
-    for (auto& wall : secondRoomWalls) {
-        wall.setFillColor(sf::Color::Cyan);
-    }
 
     bool inSecondRoom{false};
 
@@ -481,15 +518,17 @@ int main() {
                 std::erase_if(shots, shouldRemoveShot);
             }
 
-            window.clear();
-            for (const auto& wall : activeWalls) {
-                window.draw(wall);
-            }
             // отрисовка всего по порядку
-            window.draw(door);
-            window.draw(player);
+            window.clear();
+            window.draw(roomSprite);
+            window.draw(doorSprite);
+            auto spritePosition = player.getPosition();
+            spritePosition.y -= 8.f;
+            playerSprite.setPosition(spritePosition);
+            window.draw(playerSprite);
             for (const auto& shoot : shots) {
-                window.draw(shoot.shape);
+                tearSprite.setPosition(shoot.shape.getPosition());
+                window.draw(tearSprite);
             }
             if (screen == Screen::Pause) {
                 window.draw(pauseOverlay);
