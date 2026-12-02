@@ -24,9 +24,10 @@ const std::string_view g_roomTexturePath{"assets/ui/rooms/room-normal.png"};
 const std::string_view g_doorTexturePath{
     "assets/ui/doors/door-normal-right-open.png"};
 const std::string_view g_playerTexturePath{"assets/ui/sprites/player.png"};
-const std::string_view g_tearPath{"assets/ui/sprites/tear.png"};
-const std::string_view g_backgroundPath("assets/ui/menu-background.png");
-const std::string_view g_flyPath("assets/ui/sprites/enemy-1-fly.png");
+const std::string_view g_tearTexturePath{"assets/ui/sprites/tear.png"};
+const std::string_view g_backgroundTexturePath("assets/ui/menu-background.png");
+const std::string_view g_flyTexturePath("assets/ui/sprites/enemy-1-fly.png");
+const std::string_view g_gameOverTexturePath{"assets/ui/game-over.png"};
 
 const std::string_view g_settingsFontPath{"assets/ui/LilitaOne-Regular.ttf"};
 struct Shot {
@@ -45,7 +46,7 @@ struct RoomTemplate {
     std::array<std::string, 7> grid{};
 };
 
-enum class Screen { MainMenu, Playing, Pause, Settings };
+enum class Screen { MainMenu, Playing, Pause, Settings, GameOver };
 
 void wallCycle(auto& activeWalls, auto& playerBounds, auto& previousPosition,
                auto& player) {
@@ -102,13 +103,16 @@ int main() {
     if (!(path(playerTexture, g_playerTexturePath)))
         return 1;
     sf::Texture tearTexture{};
-    if (!(path(tearTexture, g_tearPath)))
+    if (!(path(tearTexture, g_tearTexturePath)))
         return 1;
     sf::Texture backgroundTexture{};
-    if (!(path(backgroundTexture, g_backgroundPath)))
+    if (!(path(backgroundTexture, g_backgroundTexturePath)))
         return 1;
     sf::Texture flyTexture{};
-    if (!(path(flyTexture, g_flyPath)))
+    if (!(path(flyTexture, g_flyTexturePath)))
+        return 1;
+    sf::Texture gameOverTexture{};
+    if (!(path(gameOverTexture, g_gameOverTexturePath)))
         return 1;
 
     // проверка и подгрузка шрифта
@@ -161,7 +165,12 @@ int main() {
     displayModeText.setCharacterSize(24);
     displayModeText.setFillColor(sf::Color::Black);
 
-    // спрайты всего подряд
+    // худ
+    sf::Text healthText({settingsFont});
+    healthText.setCharacterSize(24);
+    healthText.setPosition({-110, 22});
+
+    // спрайты для меню
     sf::Sprite menuSprite{menuTexture};
     menuSprite.setPosition({70, 39});
     menuSprite.setScale({0.468f, 0.468f});
@@ -171,6 +180,15 @@ int main() {
     sf::Sprite settingsSprite(settingsTexture);
     settingsSprite.setPosition({72, 63.5});
     settingsSprite.setScale({0.444f, 0.444f});
+    sf::Sprite backgroundSprite(backgroundTexture);
+    backgroundSprite.setPosition(gameView.getCenter() -
+                                 gameView.getSize() / 2.f);
+    backgroundSprite.setScale({0.69445f, 0.69445f});
+    sf::Sprite gameOverSprite(gameOverTexture);
+    gameOverSprite.setScale({0.365f, 0.365f});
+    gameOverSprite.setPosition({144, 95});
+
+    // спрайты для игры
     sf::Sprite roomSprite(roomTexture);
     roomSprite.setPosition({-44.44f, 50.f});
     roomSprite.setScale({0.463f, 0.463f});
@@ -181,17 +199,16 @@ int main() {
     playerSprite.setScale({0.125f, 0.125f});
     sf::Sprite tearSprite(tearTexture);
     tearSprite.setScale({0.0375f, 0.0375f});
-    sf::Sprite backgroundSprite(backgroundTexture);
-    backgroundSprite.setPosition(gameView.getCenter() -
-                                 gameView.getSize() / 2.f);
-    backgroundSprite.setScale({0.69445f, 0.69445f});
     sf::Sprite flySprite(flyTexture);
     flySprite.setScale({0.2143f, 0.2143f});
 
+    // персонаж и слезы
     sf::RectangleShape player({40.f, 40.f});
     player.setPosition({380, 280});
     sf::CircleShape shot(6.f);
     std::vector<Shot> shots{};
+    float playerHp{3.f};
+    float damageCooldown{0.f};
 
     // муха.
     Enemy fly{};
@@ -213,7 +230,7 @@ int main() {
     sf::RectangleShape door({24, 80});
     door.setPosition({700, 260});
 
-    // кнопки в главном меню, меню паузы и в настройках
+    // кнопки в главном меню, меню паузы, настройках и на экране смерти
     sf::RectangleShape newButton({240, 64});
     newButton.setPosition({280, 282});
     sf::RectangleShape mainSettingsButton({216, 44});
@@ -236,6 +253,10 @@ int main() {
     returnButton.setPosition({270, 345});
     sf::RectangleShape settingsButton({200, 46});
     settingsButton.setPosition({315, 290});
+    sf::RectangleShape tryAgainButton({345, 65});
+    tryAgainButton.setPosition({255, 285});
+    sf::RectangleShape gameOverExitButton({185, 75});
+    gameOverExitButton.setPosition({310, 370});
 
     // стены комнаты для отрисовки и проверки столкновений
     std::array walls{rightWall, leftWall, topWall, bottomWall};
@@ -265,12 +286,15 @@ int main() {
 
     // лямбда для того что бы при новой игре всё реально начиналось сначала
     auto startNewGame = [&player, &screen, &inSecondRoom, &shots, &shotCooldown,
-                         &lastAttackKey, &wasOnDoor, &fly]() {
+                         &lastAttackKey, &wasOnDoor, &fly, &playerHp,
+                         &damageCooldown]() {
         player.setPosition({380, 280});
         inSecondRoom = false;
         wasOnDoor = false;
         shots.clear();
         fly.hp = 5.f;
+        playerHp = 3.f;
+        damageCooldown = 0.f;
         shotCooldown = 0;
         lastAttackKey = sf::Keyboard::Key::Unknown;
         screen = Screen::Playing;
@@ -317,6 +341,8 @@ int main() {
                     displayModeRightButton.getGlobalBounds();
                 auto settingsApplyBounds =
                     settingsApplyButton.getGlobalBounds();
+                auto tryAgainBounds = tryAgainButton.getGlobalBounds();
+                auto gameOverExitBounds = gameOverExitButton.getGlobalBounds();
                 bool clickedNew = newBounds.contains(clickPosition);
                 bool clickedExit = exitBounds.contains(clickPosition);
                 bool clickedResume = resumeBounds.contains(clickPosition);
@@ -333,6 +359,9 @@ int main() {
                 bool clickedDisplayModeRight =
                     displayModeRightBounds.contains(clickPosition);
                 bool clickedApply = settingsApplyBounds.contains(clickPosition);
+                bool clickedTryAgain = tryAgainBounds.contains(clickPosition);
+                bool clickedExitGameOver =
+                    gameOverExitBounds.contains(clickPosition);
                 if (clickedApply && screen == Screen::Settings &&
                     mouseButtonPressed->button == sf::Mouse::Button::Left) {
                     applyDisplayModeRequested = true;
@@ -378,6 +407,16 @@ int main() {
                     screen = settingsReturnScreen;
                     continue;
                 }
+                if (clickedTryAgain && screen == Screen::GameOver &&
+                    mouseButtonPressed->button == sf::Mouse::Button::Left) {
+                    startNewGame();
+                    continue;
+                }
+                if (clickedExitGameOver && screen == Screen::GameOver &&
+                    mouseButtonPressed->button == sf::Mouse::Button::Left) {
+                    screen = Screen::MainMenu;
+                    continue;
+                }
             }
 
             // выстрелы слез в определенном направлении
@@ -391,6 +430,12 @@ int main() {
                 if (screen == Screen::Settings) {
                     if (keyPressed->code == sf::Keyboard::Key::Escape) {
                         screen = settingsReturnScreen;
+                    }
+                    continue;
+                }
+                if (screen == Screen::GameOver) {
+                    if (keyPressed->code == sf::Keyboard::Key::Enter) {
+                        startNewGame();
                     }
                     continue;
                 }
@@ -466,6 +511,10 @@ int main() {
             const auto& activeWalls = inSecondRoom ? secondRoomWalls : walls;
             if (screen == Screen::Playing) {
                 sf::Vector2f direction({0.f, 0.f});
+                if (damageCooldown > 0) {
+                    damageCooldown -= deltaSeconds;
+                }
+
                 // движение игрока
                 if (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Right)) {
                     direction.x += 1.f;
@@ -553,6 +602,16 @@ int main() {
                     return false;
                 };
                 std::erase_if(shots, shouldRemoveShot);
+                if (inSecondRoom && fly.hp > 0 && damageCooldown <= 0 &&
+                    playerBounds.findIntersection(
+                        fly.shape.getGlobalBounds())) {
+                    playerHp -= 0.5f;
+                    if (playerHp <= 0.f) {
+                        playerHp = 0.f;
+                        screen = Screen::GameOver;
+                    }
+                    damageCooldown = 1.f;
+                }
             }
 
             // отрисовка всего по порядку
@@ -573,9 +632,16 @@ int main() {
                 tearSprite.setPosition(shoot.shape.getPosition());
                 window.draw(tearSprite);
             }
+            const auto healthLabel = std::format("HP: {} / 3", playerHp);
+            healthText.setString(healthLabel);
+            window.draw(healthText);
             if (screen == Screen::Pause) {
                 window.draw(pauseOverlay);
                 window.draw(pauseSprite);
+            }
+            if (screen == Screen::GameOver) {
+                window.draw(pauseOverlay);
+                window.draw(gameOverSprite);
             }
             window.display();
         }
