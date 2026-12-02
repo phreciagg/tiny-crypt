@@ -26,12 +26,18 @@ const std::string_view g_doorTexturePath{
 const std::string_view g_playerTexturePath{"assets/ui/sprites/player.png"};
 const std::string_view g_tearPath{"assets/ui/sprites/tear.png"};
 const std::string_view g_backgroundPath("assets/ui/menu-background.png");
+const std::string_view g_flyPath("assets/ui/sprites/enemy-1-fly.png");
 
 const std::string_view g_settingsFontPath{"assets/ui/LilitaOne-Regular.ttf"};
 struct Shot {
     sf::CircleShape shape{};
     sf::Vector2f direction{};
     float distanceTraveled{};
+};
+
+struct Enemy {
+    sf::RectangleShape shape{};
+    float hp{5.f};
 };
 
 struct RoomTemplate {
@@ -100,6 +106,9 @@ int main() {
         return 1;
     sf::Texture backgroundTexture{};
     if (!(path(backgroundTexture, g_backgroundPath)))
+        return 1;
+    sf::Texture flyTexture{};
+    if (!(path(flyTexture, g_flyPath)))
         return 1;
 
     // проверка и подгрузка шрифта
@@ -176,11 +185,19 @@ int main() {
     backgroundSprite.setPosition(gameView.getCenter() -
                                  gameView.getSize() / 2.f);
     backgroundSprite.setScale({0.69445f, 0.69445f});
+    sf::Sprite flySprite(flyTexture);
+    flySprite.setScale({0.2143f, 0.2143f});
 
     sf::RectangleShape player({40.f, 40.f});
     player.setPosition({380, 280});
     sf::CircleShape shot(6.f);
     std::vector<Shot> shots{};
+
+    // муха.
+    Enemy fly{};
+    fly.shape.setSize({30, 30});
+    fly.shape.setPosition({500, 280});
+    fly.shape.setFillColor(sf::Color::Yellow);
 
     // коллизия стен и дверей
     sf::RectangleShape leftWall({65, 320});
@@ -248,11 +265,12 @@ int main() {
 
     // лямбда для того что бы при новой игре всё реально начиналось сначала
     auto startNewGame = [&player, &screen, &inSecondRoom, &shots, &shotCooldown,
-                         &lastAttackKey, &wasOnDoor]() {
+                         &lastAttackKey, &wasOnDoor, &fly]() {
         player.setPosition({380, 280});
         inSecondRoom = false;
         wasOnDoor = false;
         shots.clear();
+        fly.hp = 5.f;
         shotCooldown = 0;
         lastAttackKey = sf::Keyboard::Key::Unknown;
         screen = Screen::Playing;
@@ -515,7 +533,8 @@ int main() {
 
                 // проверка отвечающая true для одной слезы
                 // та ещё дичь
-                auto shouldRemoveShot = [&activeWalls](const auto& shot) {
+                auto shouldRemoveShot = [&activeWalls, &fly,
+                                         &inSecondRoom](const auto& shot) {
                     if (shot.distanceTraveled >= 80) {
                         return true;
                     }
@@ -524,6 +543,12 @@ int main() {
                                 .findIntersection(wall.getGlobalBounds())) {
                             return true;
                         }
+                    }
+                    if (inSecondRoom && fly.hp > 0 &&
+                        shot.shape.getGlobalBounds().findIntersection(
+                            fly.shape.getGlobalBounds())) {
+                        fly.hp -= 3.5f;
+                        return true;
                     }
                     return false;
                 };
@@ -534,6 +559,12 @@ int main() {
             window.clear();
             window.draw(roomSprite);
             window.draw(doorSprite);
+            if (inSecondRoom && fly.hp > 0) {
+                auto flyPosition = fly.shape.getPosition();
+                flyPosition.y += 4.3f;
+                flySprite.setPosition(flyPosition);
+                window.draw(flySprite);
+            }
             auto spritePosition = player.getPosition();
             spritePosition.y -= 8.f;
             playerSprite.setPosition(spritePosition);
